@@ -1,0 +1,22 @@
+{
+  "english": {
+    "bleeding": ["bleeding", "blood", "bleed", "hemorrhage", "vaginal bleeding"],
+    "dizziness": ["dizzy", "dizziness", "vertigo", "lightheaded", "spinning"],
+    "fever": ["fever", "high temperature", "hot", "temperature", "feverish"],
+    "pain": ["pain", "ache", "cramp", "hurt", "painful", "discomfort"],
+    "nausea": ["nausea", "nauseous", "sick", "vomiting", "vomit"],
+    "swelling": ["swelling", "swollen", "edema", "puffiness", "puffy"],
+    "headache": ["headache", "head pain", "migraine"],
+    "fatigue": ["tired", "fatigue", "exhaustion", "weak", "weakness"]
+  },
+  "vietnamese": {
+    "bleeding": ["chảy máu", "ra máu", "máu", "xuất huyết"],
+    "dizziness": ["chóng mặt", "hoa mắt", "quay quay"],
+    "fever": ["sốt", "sốt cao", "nóng"],
+    "pain": ["đau", "đau tức", "đau nặng", "nhói"],
+    "nausea": ["buồn nôn", "nôn", "ói"],
+    "swelling": ["sưng", "phù", "phù nề"],
+    "headache": ["đau đầu", "đau tử"],
+    "fatigue": ["mệt", "mệt mỏi", "yếu"]
+  }
+}

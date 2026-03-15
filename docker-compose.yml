@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: momcare-postgres
+    environment:
+      POSTGRES_USER: momcare
+      POSTGRES_PASSWORD: momcare123
+      POSTGRES_DB: momcare
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U momcare"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - momcare_network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: momcare-backend
+    environment:
+      DATABASE_TYPE: postgresql
+      DATABASE_URL: postgresql://momcare:momcare123@postgres:5432/momcare
+      PYTHONUNBUFFERED: 1
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - ./ai:/app/ai
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - momcare_network
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: momcare-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    environment:
+      REACT_APP_API_URL: http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - momcare_network
+
+  # Redis (for caching/sessions - optional)
+  redis:
+    image: redis:7-alpine
+    container_name: momcare-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - momcare_network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  momcare_network:
+    driver: bridge
