@@ -1,9 +1,9 @@
 @echo off
-REM MOMCARE Development Setup Script (Windows)
+REM VitaMom Development Setup Script (Windows)
 REM Initializes the project with all necessary components
 
 echo.
-echo 🚀 MOMCARE Project Setup (Windows)
+echo 🚀 VitaMom Project Setup (Windows)
 echo ====================================
 echo.
 

@@ -81,19 +81,19 @@ async def receive_sms(sms: SMSMessage, db: Session = Depends(get_db)):
         mother.current_risk_score = nlp_result["risk_score"]
         mother.risk_level = nlp_result["risk_level"]
         
-        # Step 5: Create alert if high risk
+        # Step 5: Create alert if medium or high risk (>= 0.5)
         alert = None
-        if nlp_result["risk_score"] >= 0.7:  # HIGH RISK
+        if nlp_result["risk_score"] >= 0.5:  # MEDIUM RISK or higher
             alert = models.Alert(
                 mother_id=mother.id,
                 risk_score=nlp_result["risk_score"],
                 risk_level=nlp_result["risk_level"],
-                priority="URGENT" if nlp_result["risk_score"] >= 0.85 else "HIGH",
+                priority="URGENT" if nlp_result["risk_score"] >= 0.85 else ("HIGH" if nlp_result["risk_score"] >= 0.7 else "MEDIUM"),
                 status="OPEN",
                 description=nlp_result["explanation"]
             )
             db.add(alert)
-            logger.info(f"HIGH RISK ALERT created for mother {mother.id}: {nlp_result['risk_score']}")
+            logger.info(f"ALERT created for mother {mother.id}: {nlp_result['risk_score']:.3f} ({nlp_result['risk_level']})")
         
         # Commit all changes
         db.commit()

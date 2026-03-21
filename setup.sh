@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
-# MOMCARE Development Setup Script
+# VitaMom Development Setup Script
 # Initializes the project with all necessary components
 
 set -e
 
-echo "🚀 MOMCARE Project Setup"
+echo "🚀 VitaMom Project Setup"
 echo "========================"
 
 # Colors

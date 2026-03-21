@@ -2,7 +2,7 @@
 
 ## 🐳 Docker Overview
 
-This guide explains how to set up and run the complete MOMCARE stack using Docker Compose.
+This guide explains how to set up and run the complete VitaMom stack using Docker Compose.
 
 ### System Requirements
 
@@ -73,7 +73,7 @@ REACT_APP_API_TIMEOUT=30000
 
 The docker-compose automatically:
 1. ✓ Pulls PostgreSQL 15 Alpine image
-2. ✓ Creates `momcare` database
+2. ✓ Creates `momcare` database (backend storage)
 3. ✓ Creates user: `momcare` with password: `momcare123`
 4. ✓ Mounts volume: `postgres_data` for persistence
 

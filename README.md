@@ -1,6 +1,6 @@
 # VitaMom - AI-Powered Pregnancy Risk Prediction System
 
-A comprehensive healthcare system designed to monitor pregnant mothers in resource-limited settings using SMS/USSD/IVR channels, AI-based risk prediction with explainability, and real-time alerts for Community Health Workers.
+A comprehensive healthcare system designed to monitor pregnant mothers in resource-limited settings using SMS/USSD/IVR channels, AI-based risk prediction with explainability, real-time analytics dashboard, and clinical decision support for Community Health Workers.
 
 ## 📋 Project Overview
 
@@ -8,29 +8,40 @@ VitaMom helps Community Health Workers (CHWs) identify and prioritize high-risk 
 - **SMS/USSD/IVR channels** for pregnant mothers to report symptoms anytime
 - **Advanced NLP processing** to extract 8 key symptoms from unstructured Vietnamese text
 - **Gradient Boosting model** with SHAP explainability for transparent risk prediction
-- **Real-time risk scoring** with clinical recommendations
-- **Interactive dashboard** for CHWs to view mothers, risk levels, and manage alerts
+- **Real-time risk scoring** with AI-enhanced clinical recommendations
+- **Interactive analytics dashboard** for data visualization and monitoring
+- **Clinical decision support** with symptom-specific temporary solutions
 - **Shared PostgreSQL database** accessible across multiple instances
 
 ## 🚀 Key Features
 
-### 🤖 AI-Powered Risk Assessment
+### 🤖 AI-Powered Risk Assessment & Clinical Guidance
 - **8 Symptom Analysis**: Bleeding, dizziness, fever, abdominal pain, headache, vomiting, swelling, fatigue
 - **SHAP Explainability**: Understand why each prediction was made
 - **Risk Levels**: LOW (<50%), MEDIUM (50-70%), HIGH (70-85%), CRITICAL (≥85%)
-- **Clinical Recommendations**: Automated health guidance based on symptoms
+- **AI Clinical Analysis**: Google Gemini-powered detailed explanations with actionable temporary solutions
+- **Symptom-Specific Guidance**: Immediate actions for each symptom combination (positioning, hydration, monitoring)
+- **Fallback Support**: Detailed clinical guidance even when AI services are unavailable
+
+### 📊 Analytics Dashboard
+- **Real-time Statistics**: Total mothers, alerts, risk distributions, symptom frequencies
+- **Risk Timeline**: Historical risk trends and alert patterns
+- **Demographic Analysis**: Age groups, gestational weeks distribution
+- **High-Risk Monitoring**: Priority list of mothers requiring immediate attention
+- **Interactive Charts**: Visual data representation for better decision-making
 
 ### 📱 SMS Symptom Reporting
 - **Natural Language Processing**: Extract symptoms from Vietnamese SMS
 - **Real-time Alerts**: Automatic alerts for high-risk cases (≥70%)
 - **Continuous Monitoring**: Mothers can report symptoms anytime
-- **Fallback Support**: Graceful degradation when AI unavailable
+- **Clinical Recommendations**: AI-generated health guidance based on symptoms
 
 ### 🖥️ Interactive Dashboard
 - **Mother Overview**: View all registered mothers with current risk scores
 - **Risk Visualization**: Color-coded risk levels and trend monitoring
 - **Alert Management**: Prioritized alerts with URGENT/HIGH/MEDIUM/LOW levels
 - **Symptom History**: Track symptom reporting over time
+- **Analytics Integration**: Comprehensive data insights and reporting
 
 ### 🗄️ Shared Database
 - **PostgreSQL Backend**: Centralized data storage
@@ -48,12 +59,18 @@ Communication Gateway
 FastAPI Backend (Python)
     ├── NLP Service (Transformers)
     ├── Risk Model (Gradient Boosting + SHAP)
+    ├── Clinical AI (Google Gemini)
+    ├── Analytics Engine (SQLAlchemy Queries)
     ├── Explainability API
     └── SMS Processing
               ↓
 PostgreSQL Database (Shared)
               ↓
 React Dashboard (Real-time)
+    ├── Mother Management
+    ├── Risk Visualization
+    ├── Analytics Dashboard
+    └── Alert System
 ```
 
 ## 📁 Project Structure
@@ -66,29 +83,32 @@ vitamom/
 │   │   ├── sms.py             # SMS symptom reporting
 │   │   ├── mothers.py         # Mother registration & management
 │   │   ├── alerts.py          # Alert management
-│   │   └── explainability.py  # SHAP explainability API
+│   │   ├── explainability.py  # SHAP explainability API
+│   │   └── analytics.py       # Analytics dashboard API
 │   ├── services/
 │   │   ├── nlp_service.py     # NLP symptom extraction
 │   │   ├── risk_service.py    # Risk prediction service
-│   │   └── priority_service.py# Priority scoring
+│   │   ├── priority_service.py# Priority scoring
+│   │   └── gemini_service.py  # Google Gemini AI integration
 │   ├── database/
 │   │   ├── models.py          # SQLAlchemy models
 │   │   └── db.py              # Database configuration
+│   ├── ai/
+│   │   ├── clinical_prompt.md # Detailed clinical decision support
+│   │   ├── train_model.py     # Model training pipeline
+│   │   └── explain/
+│   │       └── shap_explainer.py # SHAP explainability engine
 │   ├── symptom_nlp_model/     # Pre-trained NLP model
 │   └── model/                 # Risk prediction models
 │       ├── risk_model.pkl
 │       ├── risk_scaler.pkl
 │       └── risk_model_config.pkl
-├── ai/
-│   ├── train_model.py         # Model training pipeline
-│   ├── explain/
-│   │   └── shap_explainer.py  # SHAP explainability engine
-│   └── train_risk_model.py    # Risk model training script
 ├── frontend/
 │   ├── src/
 │   │   ├── App.js            # Main React app
 │   │   ├── Register.jsx      # Mother registration with 8 symptoms
 │   │   ├── Dashboard.jsx     # CHW dashboard
+│   │   ├── Analytics.jsx     # Analytics dashboard component
 │   │   └── components/       # Reusable components
 │   ├── public/
 │   └── package.json
@@ -115,7 +135,9 @@ vitamom/
 ### AI/ML
 - **Gradient Boosting Classifier**: Risk prediction model
 - **SHAP TreeExplainer**: Model interpretability
-- **Transformers Pipeline**: Symptom extraction
+- **Google Gemini AI**: Enhanced clinical explanations and recommendations
+- **Transformers Pipeline**: Symptom extraction from Vietnamese text
+- **Clinical Prompt System**: Symptom-specific decision support guidance
 - **StandardScaler**: Feature normalization
 
 ### Infrastructure
@@ -241,6 +263,13 @@ Content-Type: application/json
 }
 ```
 
+#### Analytics Dashboard
+```http
+GET /api/analytics/statistics
+GET /api/analytics/risk-timeline
+GET /api/analytics/high-risk-mothers
+```
+
 #### Get All Mothers
 ```http
 GET /api/mothers
@@ -301,6 +330,24 @@ curl -X POST "http://localhost:8000/api/explainability/explain" \
   }'
 ```
 
+### 4. Get Analytics Statistics
+```bash
+curl -X GET "http://localhost:8000/api/analytics/statistics" \
+  -H "accept: application/json"
+```
+
+### 5. Get Risk Timeline
+```bash
+curl -X GET "http://localhost:8000/api/analytics/risk-timeline" \
+  -H "accept: application/json"
+```
+
+### 6. Get High-Risk Mothers
+```bash
+curl -X GET "http://localhost:8000/api/analytics/high-risk-mothers" \
+  -H "accept: application/json"
+```
+
 ## 🤖 AI Model Details
 
 ### Risk Prediction Model
@@ -318,6 +365,20 @@ curl -X POST "http://localhost:8000/api/explainability/explain" \
 - **Method**: TreeExplainer for gradient boosting
 - **Output**: Feature contributions, clinical reasoning, recommendations
 - **Transparency**: Understand model decisions for clinical trust
+
+### Google Gemini AI Integration
+- **Service**: Google Gemini 2.0 Flash API
+- **Purpose**: Enhanced clinical explanations and recommendations
+- **Features**: Symptom-specific guidance, immediate actions, medical reasoning
+- **Fallback**: Detailed clinical prompt system when API unavailable
+- **Rate Limiting**: Graceful degradation with local clinical knowledge
+
+### Clinical Decision Support System
+- **Clinical Prompt**: Comprehensive symptom-specific guidance
+- **Coverage**: 8 pregnancy symptoms with detailed temporary solutions
+- **Content**: Immediate actions, positioning, monitoring, when to seek help
+- **Language**: Medical guidance adapted for CHW use
+- **Offline Capability**: Works without internet connectivity
 
 ### NLP Symptom Extraction
 - **Model**: Pre-trained Transformers pipeline
@@ -337,6 +398,10 @@ DATABASE_URL=postgresql://user:password@host:port/database
 MODEL_PATH=./symptom_nlp_model
 RISK_MODEL_PATH=./model/risk_model.pkl
 
+# Google Gemini AI (Optional - enhances clinical explanations)
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-2.0-flash
+
 # API
 API_HOST=0.0.0.0
 API_PORT=8000
@@ -355,11 +420,19 @@ API_PORT=8000
 - **Model Health**: `GET /api/explainability/health`
 - **Database Health**: Automatic connection monitoring
 
+### Analytics Dashboard
+- **Real-time Statistics**: Total mothers, alerts, risk distributions
+- **Risk Timeline**: Historical trends and alert patterns
+- **Demographic Analysis**: Age groups, gestational weeks distribution
+- **Symptom Frequency**: Most common symptoms across population
+- **High-Risk Monitoring**: Priority mothers requiring immediate attention
+
 ### Metrics
 - **Risk Distribution**: Track risk levels across mothers
 - **Alert Response Time**: Monitor CHW response times
 - **SMS Processing**: NLP accuracy and processing time
 - **Model Performance**: Prediction accuracy over time
+- **Clinical Guidance**: Usage of AI-enhanced explanations
 
 ## 🔒 Security & Privacy
 
@@ -385,8 +458,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - Community Health Workers for invaluable domain expertise
 - Open-source ML libraries (scikit-learn, SHAP, Transformers)
+- Google Gemini AI for enhanced clinical decision support
 - Healthcare partners for clinical validation
 - FastAPI and React communities
+- Maternal health organizations for symptom guidance and protocols
 
 ## 📞 Support
 
@@ -397,7 +472,7 @@ For support and questions:
 
 ---
 
-**VitaMom** - Bringing AI-powered healthcare to underserved communities 🌟
+**VitaMom** - Bringing AI-powered healthcare with clinical decision support to underserved communities 🌟
 │   │   ├── symptom_extractor.py
 │   │   └── symptom_dict.json  # Vietnamese/English symptoms
 │   └── explain/

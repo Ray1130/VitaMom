@@ -5,11 +5,15 @@ import logging
 import sys
 from pathlib import Path
 
+# Load environment variables from .env file
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).parent.parent / ".env")
+
 # Add parent directory to path for ai module
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 # Import routers
-from api import sms, mothers, alerts, explainability
+from api import sms, mothers, alerts, explainability, analytics
 from database.db import init_db
 
 # Configure logging
@@ -64,6 +68,7 @@ app.include_router(sms.router, prefix="/api/sms", tags=["SMS"])
 app.include_router(mothers.router, prefix="/api/mothers", tags=["Mothers"])
 app.include_router(alerts.router, prefix="/api/alerts", tags=["Alerts"])
 app.include_router(explainability.router, tags=["Explainability"])
+app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 
 @app.get("/")
 def read_root():

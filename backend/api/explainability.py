@@ -1,6 +1,6 @@
 """
 Explainability API Endpoints
-Provides AI explanations for risk predictions using SHAP
+Provides AI explanations for risk predictions using Feature Importance
 """
 
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -11,6 +11,8 @@ import logging
 import pickle
 from pathlib import Path
 
+from services.gemini_service import get_gemini_service
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/explainability", tags=["explainability"])
@@ -19,6 +21,23 @@ router = APIRouter(prefix="/api/explainability", tags=["explainability"])
 _explainer = None
 _scaler = None
 _feature_names = None
+
+def convert_numpy_types(obj):
+    """Convert numpy types to Python native types for JSON serialization"""
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    elif isinstance(obj, (np.integer, np.int64, np.int32)):
+        return int(obj)
+    elif isinstance(obj, (np.floating, np.float64, np.float32)):
+        return float(obj)
+    elif isinstance(obj, np.bool_):
+        return bool(obj)
+    elif isinstance(obj, dict):
+        return {key: convert_numpy_types(value) for key, value in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_numpy_types(item) for item in obj]
+    else:
+        return obj
 
 def get_explainer():
     """Get cached explainer instance"""
@@ -97,6 +116,7 @@ class ExplanationResponse(BaseModel):
     recommendations: List[str]
     alert_required: bool
     priority: str
+    clinical_analysis: Optional[str] = None
 
 class BatchExplanationRequest(BaseModel):
     """Batch explanation request"""
@@ -126,39 +146,137 @@ async def explain_prediction(symptoms: SymptomInput) -> ExplanationResponse:
     try:
         explainer = get_explainer()
         
-        if explainer is None:
-            raise HTTPException(
-                status_code=503,
-                detail="Risk model not available. Please train the model first."
+        # Extract symptoms from input
+        detected_symptoms = []
+        symptom_names = {
+            'bleeding': symptoms.bleeding,
+            'dizziness': symptoms.dizziness,
+            'fever': symptoms.fever,
+            'abdominal_pain': symptoms.abdominal_pain,
+            'headache': symptoms.headache,
+            'vomiting': symptoms.vomiting,
+            'swelling': symptoms.swelling,
+            'fatigue': symptoms.fatigue
+        }
+        detected_symptoms = [name for name, val in symptom_names.items() if val == 1]
+        
+        explanation = {}
+        clinical_analysis = None
+        
+        if explainer is not None:
+            # Convert input to feature array
+            features = np.array([
+                symptoms.bleeding,
+                symptoms.dizziness,
+                symptoms.fever,
+                symptoms.abdominal_pain,
+                symptoms.headache,
+                symptoms.vomiting,
+                symptoms.swelling,
+                symptoms.fatigue
+            ], dtype=np.float32).reshape(1, -1)
+            
+            # Scale features
+            features_scaled = _scaler.transform(features)
+            
+            # Get explanation
+            explanation = explainer.explain_prediction(
+                features_scaled,
+                feature_names=_feature_names
             )
+            
+            # Convert numpy types to Python native types
+            explanation = convert_numpy_types(explanation)
+        else:
+            # Fallback explanation when model is not available
+            risk_score = 0.5  # Default medium risk
+            if len(detected_symptoms) >= 3:
+                risk_score = 0.8  # High risk for multiple symptoms
+            elif len(detected_symptoms) >= 1:
+                risk_score = 0.6  # Medium risk for some symptoms
+            else:
+                risk_score = 0.2  # Low risk for no symptoms
+                
+            risk_level = 'HIGH' if risk_score >= 0.7 else 'MEDIUM' if risk_score >= 0.4 else 'LOW'
+            
+            explanation = {
+                'prediction': {
+                    'risk_score': risk_score,
+                    'risk_level': risk_level,
+                    'confidence': 0.8
+                },
+                'explanation': {
+                    'summary': f'Based on {len(detected_symptoms)} reported symptoms',
+                    'top_factors': detected_symptoms,
+                    'feature_contributions': {},
+                    'reasoning': f'Patient reports: {", ".join(detected_symptoms) if detected_symptoms else "no symptoms"}'
+                },
+                'recommendations': [
+                    'Monitor symptoms closely',
+                    'Contact healthcare provider if symptoms worsen',
+                    'Keep emergency contact information handy'
+                ],
+                'alert_required': risk_score >= 0.7,
+                'priority': 'HIGH' if risk_score >= 0.7 else 'MEDIUM' if risk_score >= 0.4 else 'LOW'
+            }
         
-        # Convert input to feature array
-        features = np.array([
-            symptoms.bleeding,
-            symptoms.dizziness,
-            symptoms.fever,
-            symptoms.abdominal_pain,
-            symptoms.headache,
-            symptoms.vomiting,
-            symptoms.swelling,
-            symptoms.fatigue
-        ], dtype=np.float32).reshape(1, -1)
-        
-        # Scale features
-        features_scaled = _scaler.transform(features)
-        
-        # Get explanation
-        explanation = explainer.explain_prediction(
-            features_scaled,
-            feature_names=_feature_names
-        )
+        # Enhanced analysis with Gemini (optional)
+        try:
+            gemini = get_gemini_service()
+            if gemini.enabled:
+                logger.info("Enhancing analysis with Gemini...")
+                
+                # Enhance recommendations
+                enhanced_recs = await gemini.enhance_recommendations(
+                    risk_score=explanation['prediction']['risk_score'],
+                    symptoms=detected_symptoms,
+                    current_recommendations=explanation['recommendations']
+                )
+                
+                if enhanced_recs:
+                    explanation['recommendations'] = enhanced_recs
+                    logger.info("✓ Recommendations enhanced with Gemini")
+                
+                # Enhance clinical explanation
+                enhanced_explanation_result = await gemini.enhance_explanation(
+                    risk_score=explanation['prediction']['risk_score'],
+                    symptoms=detected_symptoms,
+                    shap_explanation=explanation['explanation']
+                )
+                
+                if enhanced_explanation_result and 'clinical_analysis' in enhanced_explanation_result:
+                    clinical_analysis = enhanced_explanation_result['clinical_analysis']
+                    logger.info("✓ Clinical analysis enhanced with Gemini")
+                else:
+                    # Fallback clinical analysis using clinical prompt when Gemini is unavailable
+                    try:
+                        from services.gemini_service import GeminiService
+                        gemini = GeminiService()
+                        if gemini.clinical_prompt:
+                            # Extract relevant sections from clinical prompt
+                            clinical_analysis = gemini._get_relevant_symptom_sections(detected_symptoms)
+                            if clinical_analysis.strip():
+                                logger.info("✓ Using clinical prompt fallback for analysis")
+                            else:
+                                clinical_analysis = f"Patient presents with {len(detected_symptoms)} concerning symptoms: {', '.join(detected_symptoms)}. This combination suggests potential pregnancy complications requiring immediate medical attention."
+                        else:
+                            clinical_analysis = f"Patient presents with {len(detected_symptoms)} concerning symptoms: {', '.join(detected_symptoms)}. This combination suggests potential pregnancy complications requiring immediate medical attention."
+                    except Exception as e:
+                        logger.warning(f"Error loading clinical prompt fallback: {str(e)}")
+                        clinical_analysis = f"Patient presents with {len(detected_symptoms)} concerning symptoms: {', '.join(detected_symptoms)}. This combination suggests potential pregnancy complications requiring immediate medical attention."
+                    logger.info("⚠️ Using fallback clinical analysis (Gemini unavailable)")
+                    
+        except Exception as e:
+            logger.warning(f"Could not enhance with Gemini: {str(e)}")
+            # Continue with original analysis
         
         return ExplanationResponse(
             prediction=explanation['prediction'],
             explanation=explanation['explanation'],
             recommendations=explanation['recommendations'],
             alert_required=explanation['alert_required'],
-            priority=explanation['priority']
+            priority=explanation['priority'],
+            clinical_analysis=clinical_analysis
         )
         
     except HTTPException:
@@ -274,7 +392,7 @@ async def get_model_info():
         return {
             "status": "ready",
             "model_type": "Gradient Boosting Classifier",
-            "explainability": "SHAP TreeExplainer",
+            "explainability": "Feature Importance-based Explanations",
             "features": _feature_names,
             "feature_count": len(_feature_names),
             "metrics": config.get('metrics', {}),

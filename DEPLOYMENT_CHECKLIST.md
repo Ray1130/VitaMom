@@ -152,7 +152,7 @@ git status
 
 3. **Access Frontend**
    - Open http://localhost:3000 in browser
-   - Should see MOMCARE dashboard
+   - Should see VitaMom dashboard
 
 4. **View API Documentation**
    - Open http://localhost:8000/docs

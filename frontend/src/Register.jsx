@@ -22,7 +22,9 @@ export default function Register() {
     headache: false,
     vomiting: false,
     swelling: false,
-    fatigue: false
+    fatigue: false,
+    // Additional symptoms text input
+    additional_symptoms: ''
   });
 
   const [loading, setLoading] = useState(false);
@@ -58,7 +60,9 @@ export default function Register() {
           headache: formData.headache ? 1 : 0,
           vomiting: formData.vomiting ? 1 : 0,
           swelling: formData.swelling ? 1 : 0,
-          fatigue: formData.fatigue ? 1 : 0
+          fatigue: formData.fatigue ? 1 : 0,
+          // Include additional symptoms text
+          additional_symptoms: formData.additional_symptoms
         })
       });
 
@@ -82,7 +86,8 @@ export default function Register() {
           headache: false,
           vomiting: false,
           swelling: false,
-          fatigue: false
+          fatigue: false,
+          additional_symptoms: ''
         });
       } else {
         setMessage(`✗ Error: ${data.detail}`);
@@ -306,6 +311,22 @@ export default function Register() {
             </div>
           </div>
         </div>
+
+        {/* Additional Symptoms Input */}
+        <div className="form-group">
+          <label htmlFor="additional_symptoms">Other Symptoms (Optional)</label>
+          <textarea
+            id="additional_symptoms"
+            name="additional_symptoms"
+            value={formData.additional_symptoms}
+            onChange={handleInputChange}
+            placeholder="Describe any other symptoms you're experiencing that aren't listed above..."
+            rows="3"
+            className="symptoms-textarea"
+          />
+          <small className="form-help">This will help our AI provide better risk assessment and recommendations.</small>
+        </div>
+
         {message && (
           <div className={`message ${message.startsWith('✓') ? 'success' : 'error'}`}>
             {message}

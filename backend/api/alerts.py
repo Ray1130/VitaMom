@@ -39,6 +39,7 @@ class AlertResponse(BaseModel):
     priority: str
     status: str
     description: str
+    symptoms: List[str] = []
     created_at: datetime
     resolved_at: Optional[datetime] = None
     
@@ -51,7 +52,7 @@ class AlertUpdate(BaseModel):
     assigned_to: Optional[int] = None
     resolution_notes: Optional[str] = None
 
-@router.get("", response_model=List[AlertResponse])
+@router.get("", response_model=List[dict])
 async def get_alerts(
     clinic_id: Optional[int] = None,
     status: Optional[str] = None,
@@ -71,11 +72,10 @@ async def get_alerts(
     - priority (URGENT, HIGH, MEDIUM, LOW, ROUTINE)
     """
     try:
-        # Join with Mother to get mother details
-        query = db.query(models.Alert).join(models.Mother)
+        logger.info(f"Getting alerts with filter risk_level={risk_level}")
         
-        if clinic_id:
-            query = query.filter(models.Mother.clinic_id == clinic_id)
+        # Build query WITHOUT join (we'll get mother data later)
+        query = db.query(models.Alert)
         
         if status:
             query = query.filter(models.Alert.status == status)
@@ -86,19 +86,41 @@ async def get_alerts(
         if priority:
             query = query.filter(models.Alert.priority == priority)
         
-        # Order by priority and created_at
+        # Order by created_at
         alerts = query.order_by(
             models.Alert.created_at.desc()
         ).offset(skip).limit(limit).all()
         
-        # Build response with mother details
+        logger.info(f"Found {len(alerts)} alerts matching filters")
+        
+        # Build response with mother details and symptoms
         response = []
         for alert in alerts:
             mother = db.query(models.Mother).filter(
                 models.Mother.id == alert.mother_id
             ).first()
             
+            # Handle clinic_id filter here
+            if clinic_id and mother and mother.clinic_id != clinic_id:
+                continue
+            
+            # Get latest symptoms for this mother
+            symptoms_list = []
             if mother:
+                symptoms = db.query(models.Symptom).filter(
+                    models.Symptom.mother_id == mother.id
+                ).order_by(models.Symptom.created_at.desc()).first()
+                
+                if symptoms:
+                    if symptoms.bleeding: symptoms_list.append('bleeding')
+                    if symptoms.dizziness: symptoms_list.append('dizziness')
+                    if symptoms.fever: symptoms_list.append('fever')
+                    if symptoms.abdominal_pain: symptoms_list.append('abdominal_pain')
+                    if symptoms.headache: symptoms_list.append('headache')
+                    if symptoms.vomiting: symptoms_list.append('vomiting')
+                    if symptoms.swelling: symptoms_list.append('swelling')
+                    if symptoms.fatigue: symptoms_list.append('fatigue')
+                
                 response.append({
                     "id": alert.id,
                     "mother_id": alert.mother_id,
@@ -109,10 +131,12 @@ async def get_alerts(
                     "priority": alert.priority,
                     "status": alert.status,
                     "description": alert.description,
-                    "created_at": alert.created_at,
-                    "resolved_at": alert.resolved_at
+                    "symptoms": symptoms_list,
+                    "created_at": alert.created_at.isoformat(),
+                    "resolved_at": alert.resolved_at.isoformat() if alert.resolved_at else None
                 })
         
+        logger.info(f"Returning {len(response)} alerts with symptoms")
         return response
         
     except Exception as e:

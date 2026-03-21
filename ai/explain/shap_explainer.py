@@ -1,12 +1,12 @@
 """
-SHAP Explainer - Advanced Model Explainability
-Provides human-interpretable explanations for risk predictions using SHAP
+Explainability Engine - Feature Importance Based Explanations
+Provides human-interpretable explanations using scikit-learn feature importance
+(Simplified version without SHAP dependency)
 """
 
 import logging
 import pickle
 import numpy as np
-import shap
 from typing import Dict, List, Any, Optional
 from pathlib import Path
 import json
@@ -67,13 +67,13 @@ FEATURE_INTERPRETATIONS = {
 
 class ShapExplainer:
     """
-    SHAP-based model explainability for risk prediction
-    Provides actionable insights into model decisions
+    Feature Importance-based model explainability for risk prediction
+    Uses scikit-learn's feature importance for interpretable insights
     """
     
     def __init__(self, model=None, scaler=None, feature_names: Optional[List[str]] = None):
         """
-        Initialize SHAP explainer
+        Initialize explainer
         
         Args:
             model: Trained scikit-learn model
@@ -83,25 +83,23 @@ class ShapExplainer:
         self.model = model
         self.scaler = scaler
         self.feature_names = feature_names
-        self.explainer = None
-        self.X_background = None
+        self.feature_importances = None
         
         if model is not None:
-            self._initialize_explainer()
+            self._initialize_feature_importance()
     
-    def _initialize_explainer(self) -> None:
-        """Initialize SHAP TreeExplainer"""
+    def _initialize_feature_importance(self) -> None:
+        """Extract feature importance from model"""
         try:
-            if hasattr(self.model, 'estimators_'):  # Gradient Boosting or Random Forest
-                logger.info("Initializing SHAP TreeExplainer...")
-                self.explainer = shap.TreeExplainer(self.model)
-                logger.info("✓ SHAP explainer initialized successfully")
+            if hasattr(self.model, 'feature_importances_'):
+                self.feature_importances = self.model.feature_importances_
+                logger.info("✓ Feature importance extracted successfully")
             else:
-                logger.warning("Model type not compatible with TreeExplainer")
+                logger.warning("Model type doesn't support feature importance")
                 
         except Exception as e:
-            logger.error(f"Error initializing SHAP explainer: {str(e)}")
-            self.explainer = None
+            logger.error(f"Error extracting feature importance: {str(e)}")
+            self.feature_importances = None
     
     def explain_prediction(
         self,
@@ -110,12 +108,12 @@ class ShapExplainer:
         background_data: Optional[np.ndarray] = None
     ) -> Dict[str, Any]:
         """
-        Generate SHAP-based explanation for a single prediction
+        Generate explanation for a single prediction using feature importance
         
         Args:
             features: Feature vector (single sample)
             feature_names: Feature names (optional)
-            background_data: Background data for baseline (optional)
+            background_data: Unused (kept for compatibility)
         
         Returns:
             Comprehensive explanation dict
@@ -131,10 +129,10 @@ class ShapExplainer:
             prediction_proba = self.model.predict_proba(features)[0]
             risk_score = float(prediction_proba[1])  # Probability of high risk
             
-            # Generate SHAP explanation if possible
-            shap_explanation = {}
-            if self.explainer is not None:
-                shap_explanation = self._get_shap_values(features, feature_names)
+            # Generate feature importance explanation
+            importance_explanation = {}
+            if self.feature_importances is not None:
+                importance_explanation = self._get_feature_importance(features, feature_names)
             
             # Generate human-readable reasoning
             reasoning = self._generate_reasoning(features[0], feature_names)
@@ -152,9 +150,9 @@ class ShapExplainer:
                     'confidence': float(max(prediction_proba))
                 },
                 'explanation': {
-                    'summary': shap_explanation.get('summary', 'Model predicts high risk based on symptom patterns'),
-                    'top_factors': shap_explanation.get('top_factors', []),
-                    'feature_contributions': shap_explanation.get('feature_contributions', []),
+                    'summary': importance_explanation.get('summary', 'Model predicts high risk based on symptom patterns'),
+                    'top_factors': importance_explanation.get('top_factors', []),
+                    'feature_contributions': importance_explanation.get('feature_contributions', []),
                     'reasoning': reasoning
                 },
                 'recommendations': recommendations,
@@ -168,63 +166,51 @@ class ShapExplainer:
             logger.error(f"Error explaining prediction: {str(e)}")
             return self._fallback_explanation(features.shape[1])
     
-    def _get_shap_values(self, features: np.ndarray, feature_names: List[str]) -> Dict[str, Any]:
+    def _get_feature_importance(self, features: np.ndarray, feature_names: List[str]) -> Dict[str, Any]:
         """
-        Calculate SHAP values for explanation
+        Use feature importance for explanation
         
         Args:
             features: Feature vector
             feature_names: Feature names
         
         Returns:
-            SHAP-based explanation
+            Feature importance-based explanation
         """
         try:
-            if self.explainer is None:
+            if self.feature_importances is None:
                 return {}
-            
-            # Calculate SHAP values
-            shap_values = self.explainer.shap_values(features)
-            
-            # For binary classification, take class 1 (high risk)
-            if isinstance(shap_values, list):
-                shap_vals = shap_values[1]
-            else:
-                shap_vals = shap_values
-            
-            # Flatten if needed
-            if shap_vals.ndim > 1:
-                shap_vals = shap_vals[0]
             
             # Create feature importance mapping
             importance_dict = {}
-            for name, val in zip(feature_names, shap_vals):
+            for name, importance in zip(feature_names, self.feature_importances):
                 importance_dict[name] = {
-                    'shap_value': float(val),
-                    'contribution': 'increases risk' if val > 0 else 'decreases risk',
-                    'magnitude': abs(float(val))
+                    'importance': float(importance),
+                    'contribution': 'key risk factor' if importance > 0.1 else 'minor factor'
                 }
             
             # Get top contributing factors
             sorted_features = sorted(
                 importance_dict.items(),
-                key=lambda x: x[1]['magnitude'],
+                key=lambda x: x[1]['importance'],
                 reverse=True
             )
             
-            top_factors = [
-                {
-                    'factor': name,
-                    'shap_value': info['shap_value'],
-                    'contribution': info['contribution'],
-                    'magnitude': info['magnitude']
-                }
-                for name, info in sorted_features[:5]
-            ]
+            # Get active symptoms and their importance
+            top_factors = []
+            feature_dict = dict(zip(feature_names, features.flatten()))
+            
+            for name, info in sorted_features[:5]:
+                if feature_dict.get(name, 0) >= 0.5:  # If symptom is present
+                    top_factors.append({
+                        'factor': name,
+                        'importance': info['importance'],
+                        'contribution': info['contribution'],
+                        'present': feature_dict.get(name, 0) >= 0.5
+                    })
             
             # Generate summary
-            positive_factors = [f for f in top_factors if f['contribution'] == 'increases risk']
-            summary = f"Model identified {len(positive_factors)} risk factors"
+            summary = f"Model identified {len(top_factors)} risk factors in patient assessment"
             
             return {
                 'summary': summary,
@@ -233,7 +219,7 @@ class ShapExplainer:
             }
             
         except Exception as e:
-            logger.error(f"Error calculating SHAP values: {str(e)}")
+            logger.error(f"Error calculating feature importance: {str(e)}")
             return {}
     
     def _generate_reasoning(self, features: np.ndarray, feature_names: List[str]) -> List[str]:
